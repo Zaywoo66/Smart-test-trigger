@@ -64,6 +64,13 @@ jobs:
 | `full_run` | `'true'` when an infra file change was detected or tests cannot be isolated; `'false'` in selective mode. |
 | `trigger_reason` | Human-readable explanation for why a full run was triggered (e.g., `requirements.txt` changed). |
 
+## Runtime Requirements
+
+Because **Smart Test Trigger** is implemented as a **Docker Container Action**, please note the following:
+- It **must** run on a Linux runner (e.g., `ubuntu-latest`). Docker container actions are not supported on Windows or macOS runners.
+- The action automatically bundles its own Python environment and dependencies, meaning it will not conflict with the Python environment of your project.
+- It requires `git` inside the container (already included) and a deep checkout (`fetch-depth: 0`) in your workflow to perform the diff.
+
 ## Local Debugging via CLI
 
 You can run the utility locally during development. 
