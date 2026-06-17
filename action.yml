@@ -1,9 +1,5 @@
 name: "Smart Test Trigger"
-description: >
-  Analyses git diff between the current branch and a base branch,
-  builds a static dependency graph via AST, and emits the minimal
-  set of Python test files that need to be re-run. Saves CI time
-  and compute costs in monorepos.
+description: "Statically analyzes Python AST to trigger only the tests affected by your PR diff, saving CI time and compute costs."
 author: "Smart Test Trigger Contributors"
 
 # ---------------------------------------------------------------------------
