@@ -1,0 +1,73 @@
+name: "Smart Test Trigger"
+description: >
+  Analyses git diff between the current branch and a base branch,
+  builds a static dependency graph via AST, and emits the minimal
+  set of Python test files that need to be re-run. Saves CI time
+  and compute costs in monorepos.
+author: "Smart Test Trigger Contributors"
+
+# ---------------------------------------------------------------------------
+# Inputs
+# ---------------------------------------------------------------------------
+inputs:
+  base-branch:
+    description: "Base branch (or ref) to compare the current HEAD against."
+    required: false
+    default: "main"
+
+  head-ref:
+    description: "Current branch tip to diff from. Defaults to HEAD."
+    required: false
+    default: "HEAD"
+
+  output-format:
+    description: >
+      Format of the emitted test file list.
+      Accepted values: space | newline | json | github-output.
+      Use 'space' for direct pytest consumption,
+      'github-output' to populate step outputs natively.
+    required: false
+    default: "github-output"
+
+  repo-path:
+    description: >
+      Filesystem path to the repository root inside the container.
+      Override only when the checkout is not at the default GITHUB_WORKSPACE.
+    required: false
+    default: "/github/workspace"
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
+outputs:
+  test_files:
+    description: >
+      Space-separated list of test file paths that must be executed.
+      Empty string when no tests are affected.
+      Populated only when output-format is 'github-output' (default).
+
+  full_run:
+    description: >
+      'true' when an infrastructure file change was detected and the
+      full test suite must be run; 'false' in selective mode.
+
+  trigger_reason:
+    description: >
+      Human-readable explanation for why a full run was triggered.
+      Empty string in selective mode.
+
+# ---------------------------------------------------------------------------
+# Runtime
+# ---------------------------------------------------------------------------
+runs:
+  using: "docker"
+  image: "Dockerfile"
+  args:
+    - "--base-branch"
+    - ${{ inputs.base-branch }}
+    - "--head-ref"
+    - ${{ inputs.head-ref }}
+    - "--output-format"
+    - ${{ inputs.output-format }}
+    - "--repo-path"
+    - ${{ inputs.repo-path }}
