@@ -32,7 +32,8 @@ from pathlib import Path
 
 from .ast_parser import parse_imports
 from .git_utils import get_changed_files
-from .graph_builder import build_reverse_graph, find_affected_tests, get_all_test_files
+from .graph_builder import (build_reverse_graph, find_affected_tests,
+                            get_all_test_files)
 
 # ---------------------------------------------------------------------------
 # Logging setup
@@ -191,7 +192,8 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
-        "-v", "--verbose",
+        "-v",
+        "--verbose",
         action="store_true",
         default=False,
         help="Enable DEBUG-level logging to stderr.",
@@ -230,7 +232,9 @@ def run(argv: list[str] | None = None) -> int:
     # Step 1: Build AST import map for the entire project.
     # -----------------------------------------------------------------------
     log.debug("Step 1 — parsing imports under '%s'.", repo_path)
-    exclude_dirs: set[str] | None = set(args.exclude_dirs) if args.exclude_dirs else None
+    exclude_dirs: set[str] | None = (
+        set(args.exclude_dirs) if args.exclude_dirs else None
+    )
 
     try:
         import_map = parse_imports(repo_path, exclude_dirs=exclude_dirs)
@@ -257,9 +261,7 @@ def run(argv: list[str] | None = None) -> int:
     # -----------------------------------------------------------------------
     # Step 4: Collect changed files from git diff.
     # -----------------------------------------------------------------------
-    log.debug(
-        "Step 3 — diffing '%s...%s'.", args.base_branch, args.head_ref
-    )
+    log.debug("Step 3 — diffing '%s...%s'.", args.base_branch, args.head_ref)
     try:
         diff_result = get_changed_files(
             base_ref=args.base_branch,
@@ -287,7 +289,10 @@ def run(argv: list[str] | None = None) -> int:
     # -----------------------------------------------------------------------
     # Step 6: BFS traversal — find affected tests.
     # -----------------------------------------------------------------------
-    log.debug("Step 4 — BFS traversal from %d changed file(s).", len(diff_result.changed_py_files))
+    log.debug(
+        "Step 4 — BFS traversal from %d changed file(s).",
+        len(diff_result.changed_py_files),
+    )
     affected = find_affected_tests(diff_result.changed_py_files, reverse_graph)
 
     # -----------------------------------------------------------------------

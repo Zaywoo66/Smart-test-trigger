@@ -166,17 +166,13 @@ def get_changed_files(
                 cwd=repo_path,
             )
         except subprocess.CalledProcessError:
-            logger.error(
-                "git diff failed. Signalling full run as a safe fallback."
-            )
+            logger.error("git diff failed. Signalling full run as a safe fallback.")
             return DiffResult(
                 full_run_required=True,
                 trigger_reason="git diff command failed — cannot determine changed files",
             )
 
-    all_changed: list[str] = [
-        line.strip() for line in raw.splitlines() if line.strip()
-    ]
+    all_changed: list[str] = [line.strip() for line in raw.splitlines() if line.strip()]
 
     logger.debug("All changed files (%d): %s", len(all_changed), all_changed)
 

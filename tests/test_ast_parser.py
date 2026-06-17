@@ -27,11 +27,17 @@ import pkg.subpkg.module
         rejecting standard libraries like 'sys' or 'os'.
         """
         path_str = str(self).replace("\\", "/")
-        if path_str.endswith("repo/src/module.py") or path_str.endswith("repo/src/parent.py") or path_str.endswith("repo/pkg/subpkg/module.py"):
+        if (
+            path_str.endswith("repo/src/module.py")
+            or path_str.endswith("repo/src/parent.py")
+            or path_str.endswith("repo/pkg/subpkg/module.py")
+        ):
             return True
         return False
 
-    with patch("pathlib.Path.exists", side_effect=mock_exists_side_effect, autospec=True):
+    with patch(
+        "pathlib.Path.exists", side_effect=mock_exists_side_effect, autospec=True
+    ):
         visitor.visit(tree)
 
     imports = visitor.imports
@@ -67,7 +73,13 @@ def test_parse_imports_with_mock(mock_rglob):
         return ""
 
     with patch("pathlib.Path.read_text", autospec=True, side_effect=mock_read_text):
-        with patch("pathlib.Path.exists", autospec=True, side_effect=lambda self: str(self).replace("\\", "/").endswith("fake_repo/src/b.py")):
+        with patch(
+            "pathlib.Path.exists",
+            autospec=True,
+            side_effect=lambda self: str(self)
+            .replace("\\", "/")
+            .endswith("fake_repo/src/b.py"),
+        ):
             import_map = parse_imports(repo_root)
 
     assert "src/a.py" in import_map

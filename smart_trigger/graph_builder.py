@@ -187,9 +187,7 @@ def find_affected_tests(
                 affected_tests.add(f)
 
     result = sorted(affected_tests)
-    logger.info(
-        "Found %d affected test file(s): %s", len(result), result
-    )
+    logger.info("Found %d affected test file(s): %s", len(result), result)
     return result
 
 
