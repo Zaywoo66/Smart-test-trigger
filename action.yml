@@ -2,6 +2,10 @@ name: "Smart Test Trigger"
 description: "Statically analyzes Python AST to trigger only the tests affected by your PR diff, saving CI time and compute costs."
 author: "Smart Test Trigger Contributors"
 
+branding:
+  icon: "zap"
+  color: "green"
+
 # ---------------------------------------------------------------------------
 # Inputs
 # ---------------------------------------------------------------------------
