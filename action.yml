@@ -56,6 +56,23 @@ outputs:
       Human-readable explanation for why a full run was triggered.
       Empty string in selective mode.
 
+  total_test_count:
+    description: "Total number of test files discovered in the repository."
+
+  selected_test_count:
+    description: "Number of test files selected for execution in this PR."
+
+  tests_skipped_pct:
+    description: "Percentage of test files skipped relative to the total."
+
+  time_saved_estimate:
+    description: >
+      Estimated seconds saved compared to a full test run baseline.
+      Returns 'n/a' when no baseline data has been accumulated yet.
+
+  baseline_sample_count:
+    description: "Number of historical full-run samples used to compute the baseline."
+
 # ---------------------------------------------------------------------------
 # Runtime
 # ---------------------------------------------------------------------------
