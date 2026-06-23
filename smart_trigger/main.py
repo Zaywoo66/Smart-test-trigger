@@ -31,6 +31,8 @@ import sys
 from pathlib import Path
 
 from .ast_parser import parse_imports
+from .baseline import load_baseline
+from .discovery import count_total_tests
 from .git_utils import get_changed_files
 from .graph_builder import (build_reverse_graph, find_affected_tests,
                             get_all_test_files)
@@ -53,7 +55,13 @@ def _configure_logging(verbose: bool) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _write_github_output(tests: list[str], full_run: bool, reason: str) -> None:
+def _write_github_output(
+    tests: list[str],
+    full_run: bool,
+    reason: str,
+    *,
+    metrics: dict | None = None,
+) -> None:
     """Append key=value pairs to ``$GITHUB_OUTPUT`` file.
 
     GitHub Actions' native mechanism for passing step outputs to downstream
@@ -66,12 +74,28 @@ def _write_github_output(tests: list[str], full_run: bool, reason: str) -> None:
     - ``full_run``     — ``"true"`` or ``"false"``.
     - ``trigger_reason`` — human-readable explanation (empty string in
       selective mode).
+    - ``total_test_count``     — total test files in the repository.
+    - ``selected_test_count``  — test files selected for this run.
+    - ``tests_skipped_pct``    — percentage of tests skipped.
+    - ``time_saved_estimate``  — estimated seconds saved (or ``"n/a"``).
+    - ``baseline_sample_count``— number of historical runs in the baseline.
     """
+    if metrics is None:
+        metrics = {}
+
+    time_saved = metrics.get("time_saved_estimate")
+    time_saved_str = "n/a" if time_saved is None else str(time_saved)
+
     output_file = os.environ.get("GITHUB_OUTPUT")
     lines = [
         f"test_files={' '.join(tests)}",
         f"full_run={str(full_run).lower()}",
         f"trigger_reason={reason}",
+        f"total_test_count={metrics.get('total_test_count', 0)}",
+        f"selected_test_count={metrics.get('selected_test_count', 0)}",
+        f"tests_skipped_pct={metrics.get('tests_skipped_pct', 0.0)}",
+        f"time_saved_estimate={time_saved_str}",
+        f"baseline_sample_count={metrics.get('baseline_sample_count', 0)}",
     ]
 
     if output_file:
@@ -91,6 +115,8 @@ def _emit(
     full_run: bool,
     reason: str,
     output_format: str,
+    *,
+    metrics: dict | None = None,
 ) -> None:
     """Dispatch result to the appropriate output channel.
 
@@ -104,16 +130,24 @@ def _emit(
         Explanation for full-run (empty string in selective mode).
     output_format:
         One of ``"space"`` | ``"newline"`` | ``"json"`` | ``"github-output"``.
+    metrics:
+        Optional dict with computed metric values for the new v1.1.0 outputs.
     """
     if output_format == "github-output":
-        _write_github_output(tests, full_run, reason)
+        _write_github_output(tests, full_run, reason, metrics=metrics)
         return
 
     if output_format == "json":
+        time_saved = (metrics or {}).get("time_saved_estimate")
         payload = {
             "full_run": full_run,
             "trigger_reason": reason,
             "test_files": tests,
+            "total_test_count": (metrics or {}).get("total_test_count", 0),
+            "selected_test_count": (metrics or {}).get("selected_test_count", 0),
+            "tests_skipped_pct": (metrics or {}).get("tests_skipped_pct", 0.0),
+            "time_saved_estimate": "n/a" if time_saved is None else time_saved,
+            "baseline_sample_count": (metrics or {}).get("baseline_sample_count", 0),
         }
         print(json.dumps(payload, indent=2))
         return
@@ -203,6 +237,52 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 # ---------------------------------------------------------------------------
+# Metrics computation
+# ---------------------------------------------------------------------------
+
+
+def _compute_metrics(
+    total: int,
+    selected: int,
+    baseline: dict,
+) -> dict:
+    """Calculate the v1.1.0 metric outputs.
+
+    Parameters
+    ----------
+    total:
+        Total test files in the repository (from :func:`count_total_tests`).
+    selected:
+        Number of test files selected for this run.
+    baseline:
+        Baseline data from :func:`load_baseline`.
+
+    Returns
+    -------
+    dict
+        Keys: ``total_test_count``, ``selected_test_count``,
+        ``tests_skipped_pct``, ``time_saved_estimate``,
+        ``baseline_sample_count``.
+    """
+    skipped_pct = round((1 - selected / total) * 100, 1) if total else 0.0
+
+    if baseline["avg_duration_seconds"] is not None and total:
+        time_saved_estimate: float | None = round(
+            baseline["avg_duration_seconds"] * (1 - selected / total), 1
+        )
+    else:
+        time_saved_estimate = None
+
+    return {
+        "total_test_count": total,
+        "selected_test_count": selected,
+        "tests_skipped_pct": skipped_pct,
+        "time_saved_estimate": time_saved_estimate,
+        "baseline_sample_count": baseline["sample_count"],
+    }
+
+
+# ---------------------------------------------------------------------------
 # Core pipeline
 # ---------------------------------------------------------------------------
 
@@ -255,7 +335,12 @@ def run(argv: list[str] | None = None) -> int:
         reason = "--force-full-run flag specified."
         log.info("Full run forced: %s", reason)
         all_tests = get_all_test_files(reverse_graph)
-        _emit(all_tests, full_run=True, reason=reason, output_format=args.output_format)
+        total = count_total_tests(str(repo_path))
+        metrics = _compute_metrics(total, len(all_tests), load_baseline())
+        _emit(
+            all_tests, full_run=True, reason=reason,
+            output_format=args.output_format, metrics=metrics,
+        )
         return 0
 
     # -----------------------------------------------------------------------
@@ -278,11 +363,14 @@ def run(argv: list[str] | None = None) -> int:
     if diff_result.full_run_required:
         log.info("Full run required: %s", diff_result.trigger_reason)
         all_tests = get_all_test_files(reverse_graph)
+        total = count_total_tests(str(repo_path))
+        metrics = _compute_metrics(total, len(all_tests), load_baseline())
         _emit(
             all_tests,
             full_run=True,
             reason=diff_result.trigger_reason,
             output_format=args.output_format,
+            metrics=metrics,
         )
         return 0
 
@@ -296,9 +384,14 @@ def run(argv: list[str] | None = None) -> int:
     affected = find_affected_tests(diff_result.changed_py_files, reverse_graph)
 
     # -----------------------------------------------------------------------
-    # Step 7: Emit result.
+    # Step 7: Compute metrics and emit result.
     # -----------------------------------------------------------------------
-    _emit(affected, full_run=False, reason="", output_format=args.output_format)
+    total = count_total_tests(str(repo_path))
+    metrics = _compute_metrics(total, len(affected), load_baseline())
+    _emit(
+        affected, full_run=False, reason="",
+        output_format=args.output_format, metrics=metrics,
+    )
     return 0
 
 
