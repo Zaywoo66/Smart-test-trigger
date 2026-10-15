@@ -1,6 +1,6 @@
 # Smart Test Trigger
 
-**Smart Test Trigger** is an intelligent GitHub Action that statically analyses your Python codebase to determine the precise set of tests that need to be re-run based on the changes in a pull request. By avoiding full test suite runs on every minor change, it dramatically reduces CI execution time and compute costs.
+**Smart Test Trigger** is a GitHub Action that uses Python AST analysis and a pull request diff to suggest tests affected by code changes. It can reduce CI work for repositories with conventional imports; dynamic imports, runtime dependencies and shared fixtures may not be visible to static analysis. Use a periodic full test run before relying on selective results.
 
 ## The Problem (Business Value)
 
@@ -43,7 +43,7 @@ jobs:
 
       - name: Smart Test Trigger
         id: smart_trigger
-        uses: Zaywoo66/Smart-test-trigger@v1.1.0
+        uses: Zaywoo66/Smart-test-trigger@1.1.0
         with:
           base-branch: ${{ github.base_ref }}
           repo-path: .
